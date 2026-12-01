@@ -12,7 +12,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -37,12 +41,19 @@ public class ChamadoConfigService {
 
     @Transactional
     public Portal criarPortal(String nome, String descricao) {
-
-        if (portalRepository.existsByNome(nome)) {
-            throw new ResourceAlreadyExistsException("Já existe um portal com o nome: " + nome);
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("O nome do portal é obrigatório.");
         }
 
-        Portal portal = new Portal(nome, descricao);
+        String nomeFormatado = nome.trim();
+
+        if (portalRepository.existsByNome(nomeFormatado)) {
+            throw new ResourceAlreadyExistsException(
+                    "Já existe um portal com o nome: " + nomeFormatado);
+        }
+
+        Portal portal = new Portal(nomeFormatado, descricao);
+        portal.setCodigo(gerarCodigoPortal(nomeFormatado));
 
         return portalRepository.save(portal);
     }
@@ -100,5 +111,34 @@ public class ChamadoConfigService {
             throw new ResourceNotFoundException("Subtópico não encontrado com o ID: " + id);
         }
         subtopicoRepository.deleteById(id);
+    }
+
+    private String gerarCodigoPortal(String nome) {
+        Set<String> palavrasIgnoradas = Set.of(
+                "a", "as", "o", "os",
+                "um", "uma", "uns", "umas",
+                "de", "da", "do", "das", "dos",
+                "e", "em", "no", "na", "nos", "nas",
+                "para", "por");
+
+        String base = Arrays.stream(nome.trim().split("\\s+"))
+                .filter(palavra -> !palavrasIgnoradas.contains(palavra.toLowerCase(Locale.ROOT)))
+                .map(palavra -> palavra.substring(0, 1))
+                .collect(Collectors.joining())
+                .toUpperCase(Locale.ROOT);
+
+        if (base.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Não foi possível gerar o código do portal.");
+        }
+
+        String codigo = base;
+        int sufixo = 2;
+
+        while (portalRepository.existsByCodigo(codigo)) {
+            codigo = base + sufixo++;
+        }
+
+        return codigo;
     }
 }

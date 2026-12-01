@@ -79,7 +79,7 @@ public class ChamadoService {
         } else {
             times = new HashSet<>();
         }
-        
+
         validarEscopo(req.getEscopo(), times);
 
         Chamado chamado = new Chamado(
@@ -98,10 +98,10 @@ public class ChamadoService {
 
         chamado = chamadoRepository.save(chamado);
 
-        chamado.setCodigo(portal.getCodigo() + "-" + chamado.getId());
+        chamado.gerarCodigo();
 
         chamado = chamadoRepository.save(chamado);
-
+        
         ChamadoHistorico historico = new ChamadoHistorico(
                 chamado,
                 "CRIADO",

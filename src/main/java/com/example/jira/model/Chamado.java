@@ -97,8 +97,8 @@ public class Chamado {
     @OneToMany(mappedBy = "chamado", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = false)
     private List<ChamadoHistorico> historico = new ArrayList<>();
 
-    @ManyToMany 
-    @JoinTable (name = "chamado_times", joinColumns = @JoinColumn(name = "chamado_id"), inverseJoinColumns = @JoinColumn(name = "time_id"))
+    @ManyToMany
+    @JoinTable(name = "chamado_times", joinColumns = @JoinColumn(name = "chamado_id"), inverseJoinColumns = @JoinColumn(name = "time_id"))
     private Set<Time> times = new HashSet<>();
 
     public Chamado(
@@ -122,7 +122,7 @@ public class Chamado {
     }
 
     public void gerarCodigo() {
-        this.codigo = portal.getCodigo() + "-" + id;
+        this.codigo = portal.getCodigo() + "_" + String.format("%04d", id);
     }
 
     public void adicionarComentario(Comentario comentario) {
