@@ -101,7 +101,7 @@ public class ChamadoService {
         chamado.gerarCodigo();
 
         chamado = chamadoRepository.save(chamado);
-        
+
         ChamadoHistorico historico = new ChamadoHistorico(
                 chamado,
                 "CRIADO",
@@ -149,7 +149,7 @@ public class ChamadoService {
 
         chamado.alterarStatus(novoStatus);
         chamado.setAtualizadoPorUserId(userId);
-        chamado.setHorario_atualizacao(LocalDateTime.now());
+        chamado.setHorarioAtualizacao(LocalDateTime.now());
 
         chamado = chamadoRepository.save(chamado);
 
@@ -253,10 +253,15 @@ public class ChamadoService {
         return chamadoRepository.findByUserId(userId);
     }
 
-    public List<ChamadoHistoricoDTO> listarHistorico(Integer chamadoId) {
-        buscarChamadoPorId(chamadoId);
+    public List<ChamadoHistoricoDTO> listarHistorico(
+            Integer chamadoId,
+            Long userId,
+            String role) {
 
-        return chamadoHistoricoRepository.findByChamadoIdOrderByDataHoraAsc(chamadoId)
+        buscarChamadoVisivel(chamadoId, userId, role);
+
+        return chamadoHistoricoRepository
+                .findByChamadoIdOrderByDataHoraAsc(chamadoId)
                 .stream()
                 .map(ChamadoHistoricoDTO::from)
                 .toList();

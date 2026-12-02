@@ -27,7 +27,7 @@ public record ChamadoResponseDTO(
         return new ChamadoResponseDTO(
                 c.getId(), c.getCodigo(), c.getTitulo(), c.getDescricao(),
                 c.getStatus(), c.getPrioridade(), c.getEscopo(),
-                c.getUserId(), c.getHorario_abertura(), c.getHorario_atualizacao(),
+                c.getUserId(), c.getHorarioAbertura(), c.getHorarioAtualizacao(),
                 PortalResumoDTO.from(c.getPortal()),
                 c.getCategoria() != null ? CategoriaResumoDTO.from(c.getCategoria()) : null,
                 c.getSubtopico() != null ? SubtopicoResumoDTO.from(c.getSubtopico()) : null,

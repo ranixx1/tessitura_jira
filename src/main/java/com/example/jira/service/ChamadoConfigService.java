@@ -1,5 +1,20 @@
 package com.example.jira.service;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.example.jira.dto.CategoriaRequestDTO;
+import com.example.jira.dto.CategoriaResponseDTO;
+import com.example.jira.dto.PortalRequestDTO;
+import com.example.jira.dto.PortalResponseDTO;
+import com.example.jira.dto.SubtopicoRequestDTO;
+import com.example.jira.dto.SubtopicoResponseDTO;
 import com.example.jira.exception.ResourceAlreadyExistsException;
 import com.example.jira.exception.ResourceNotFoundException;
 import com.example.jira.model.Categoria;
@@ -8,15 +23,8 @@ import com.example.jira.model.Subtopico;
 import com.example.jira.repository.CategoriaRepository;
 import com.example.jira.repository.PortalRepository;
 import com.example.jira.repository.SubtopicoRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -26,91 +34,134 @@ public class ChamadoConfigService {
     private final SubtopicoRepository subtopicoRepository;
     private final PortalRepository portalRepository;
 
-    public List<Portal> listarPortaisDisponiveis() {
-        return portalRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<PortalResponseDTO> listarPortaisDisponiveis() {
+        return portalRepository.findAll()
+                .stream()
+                .map(PortalResponseDTO::from)
+                .toList();
     }
 
-    public List<Categoria> listarCategorias(Long portalId) {
-        return categoriaRepository.findByPortal_Id(portalId);
+    @Transactional(readOnly = true)
+    public List<CategoriaResponseDTO> listarCategorias(Long portalId) {
+        if (!portalRepository.existsById(portalId)) {
+            throw new ResourceNotFoundException(
+                    "Portal não encontrado com o ID: " + portalId);
+        }
+
+        return categoriaRepository.findByPortal_Id(portalId)
+                .stream()
+                .map(CategoriaResponseDTO::from)
+                .toList();
     }
 
-    public List<Subtopico> listarSubtopicos(Integer categoriaId) {
+    @Transactional(readOnly = true)
+    public List<SubtopicoResponseDTO> listarSubtopicos(Integer categoriaId) {
+        if (!categoriaRepository.existsById(categoriaId)) {
+            throw new ResourceNotFoundException(
+                    "Categoria não encontrada com o ID: " + categoriaId);
+        }
 
-        return subtopicoRepository.findByCategoria_Id(categoriaId);
+        return subtopicoRepository.findByCategoria_Id(categoriaId)
+                .stream()
+                .map(SubtopicoResponseDTO::from)
+                .toList();
     }
 
     @Transactional
-    public Portal criarPortal(String nome, String descricao) {
-        if (nome == null || nome.isBlank()) {
-            throw new IllegalArgumentException("O nome do portal é obrigatório.");
-        }
+    public PortalResponseDTO criarPortal(PortalRequestDTO request) {
+        String nome = normalizarNome(request.nome());
 
-        String nomeFormatado = nome.trim();
-
-        if (portalRepository.existsByNome(nomeFormatado)) {
+        if (portalRepository.existsByNomeIgnoreCase(nome)) {
             throw new ResourceAlreadyExistsException(
-                    "Já existe um portal com o nome: " + nomeFormatado);
+                    "Já existe um portal com o nome: " + nome);
         }
 
-        Portal portal = new Portal(nomeFormatado, descricao);
-        portal.setCodigo(gerarCodigoPortal(nomeFormatado));
+        Portal portal = new Portal(nome, normalizarDescricao(request.descricao()));
+        portal.setCodigo(gerarCodigoPortal(nome));
 
-        return portalRepository.save(portal);
+        return PortalResponseDTO.from(portalRepository.save(portal));
     }
 
     @Transactional
-    public Categoria criarCategoria(String nome, Long portalId) {
+    public CategoriaResponseDTO criarCategoria(CategoriaRequestDTO request) {
+        String nome = normalizarNome(request.nome());
 
-        Portal portal = portalRepository.findById(portalId)
-                .orElseThrow(() -> new ResourceNotFoundException("Portal não encontrado com o ID: " + portalId));
+        Portal portal = portalRepository.findById(request.portalId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Portal não encontrado com o ID: " + request.portalId()));
 
-        if (categoriaRepository.existsByPortalIdAndNome(portalId, nome)) {
-            throw new ResourceAlreadyExistsException("Já existe uma categoria com o nome '" + nome + "' neste portal.");
+        if (categoriaRepository.existsByPortal_IdAndNomeIgnoreCase(
+                request.portalId(), nome)) {
+            throw new ResourceAlreadyExistsException(
+                    "Já existe uma categoria com o nome '" + nome + "' neste portal.");
         }
 
         Categoria categoria = new Categoria(nome, portal);
 
-        return categoriaRepository.save(categoria);
+        return CategoriaResponseDTO.from(categoriaRepository.save(categoria));
     }
 
     @Transactional
-    public Subtopico criarSubtopico(String nome, Integer categoriaId) {
+    public SubtopicoResponseDTO criarSubtopico(SubtopicoRequestDTO request) {
+        String nome = normalizarNome(request.nome());
 
-        Categoria categoria = categoriaRepository.findById(categoriaId)
-                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com o ID: " + categoriaId));
+        Categoria categoria = categoriaRepository.findById(request.categoriaId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Categoria não encontrada com o ID: " + request.categoriaId()));
 
-        if (subtopicoRepository.existsByCategoriaIdAndNome(categoriaId, nome)) {
+        if (subtopicoRepository.existsByCategoria_IdAndNomeIgnoreCase(
+                request.categoriaId(), nome)) {
             throw new ResourceAlreadyExistsException(
                     "Já existe um subtópico com o nome '" + nome + "' nesta categoria.");
         }
 
-        return subtopicoRepository.save(new Subtopico(nome, categoria));
+        Subtopico subtopico = new Subtopico(nome, categoria);
+
+        return SubtopicoResponseDTO.from(subtopicoRepository.save(subtopico));
     }
 
     @Transactional
     public void deletarPortal(Long id) {
+        Portal portal = portalRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Portal não encontrado com o ID: " + id));
 
-        if (!portalRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Portal não encontrado com o ID: " + id);
-        }
-
-        portalRepository.deleteById(id);
+        portalRepository.delete(portal);
     }
 
     @Transactional
     public void deletarCategoria(Integer id) {
-        if (!categoriaRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Categoria não encontrada com o ID: " + id);
-        }
-        categoriaRepository.deleteById(id);
+        Categoria categoria = categoriaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Categoria não encontrada com o ID: " + id));
+
+        categoriaRepository.delete(categoria);
     }
 
     @Transactional
     public void deletarSubtopico(Integer id) {
-        if (!subtopicoRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Subtópico não encontrado com o ID: " + id);
+        Subtopico subtopico = subtopicoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Subtópico não encontrado com o ID: " + id));
+
+        subtopicoRepository.delete(subtopico);
+    }
+
+    private String normalizarNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("O nome é obrigatório.");
         }
-        subtopicoRepository.deleteById(id);
+
+        return nome.trim().replaceAll("\\s+", " ");
+    }
+
+    private String normalizarDescricao(String descricao) {
+        if (descricao == null || descricao.isBlank()) {
+            return null;
+        }
+
+        return descricao.trim();
     }
 
     private String gerarCodigoPortal(String nome) {
@@ -119,10 +170,12 @@ public class ChamadoConfigService {
                 "um", "uma", "uns", "umas",
                 "de", "da", "do", "das", "dos",
                 "e", "em", "no", "na", "nos", "nas",
-                "para", "por");
+                "para", "por"
+        );
 
-        String base = Arrays.stream(nome.trim().split("\\s+"))
-                .filter(palavra -> !palavrasIgnoradas.contains(palavra.toLowerCase(Locale.ROOT)))
+        String base = Arrays.stream(nome.split("\\s+"))
+                .filter(palavra -> !palavrasIgnoradas.contains(
+                        palavra.toLowerCase(Locale.ROOT)))
                 .map(palavra -> palavra.substring(0, 1))
                 .collect(Collectors.joining())
                 .toUpperCase(Locale.ROOT);

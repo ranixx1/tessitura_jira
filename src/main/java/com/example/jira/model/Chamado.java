@@ -8,7 +8,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import com.example.jira.enums.Escopo;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.example.jira.enums.Status;
@@ -49,16 +49,17 @@ public class Chamado {
     private String codigo;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "portal_id")
+    @JoinColumn(name = "portal_id", nullable = false)
     private Portal portal;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "categoria_id")
+    @JoinColumn(name = "categoria_id", nullable = false)
     @JsonIgnore
     private Categoria categoria;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "subtopico_id")
+    @JsonIgnore
     private Subtopico subtopico;
 
     @Column(name = "outro_subtopico")
@@ -68,22 +69,21 @@ public class Chamado {
     private Prioridade prioridade;
 
     private Long userId;
-
     @Column(name = "horario_abertura")
-    private LocalDateTime horario_abertura;
+    private LocalDateTime horarioAbertura;
 
     @Column(name = "horario_atualizacao")
-    private LocalDateTime horario_atualizacao;
+    private LocalDateTime horarioAtualizacao;
 
     @Enumerated(EnumType.STRING)
     private Status status;
 
-    @Column(name = "titulo")
-    @NotNull(message = "O titulo é obrigatório")
+    @NotBlank (message = "O título é obrigatório.")
+    @Column(nullable = false)
     private String titulo;
 
-    @Column(name = "descricao")
-    @NotNull(message = "A descrição é obrigatória")
+    @NotBlank(message = "A descrição é obrigatória.")
+    @Column(nullable = false)
     private String descricao;
 
     @Enumerated(EnumType.STRING)
@@ -122,13 +122,18 @@ public class Chamado {
     }
 
     public void gerarCodigo() {
+        if (id == null || portal == null || portal.getCodigo() == null) {
+            throw new IllegalStateException(
+                    "Não é possível gerar o código sem ID e portal.");
+        }
+
         this.codigo = portal.getCodigo() + "_" + String.format("%04d", id);
     }
 
     public void adicionarComentario(Comentario comentario) {
         comentario.setChamado(this);
         this.comentarios.add(comentario);
-        this.horario_atualizacao = LocalDateTime.now();
+        this.horarioAtualizacao = LocalDateTime.now();
     }
 
     public void fechar() {
@@ -137,7 +142,7 @@ public class Chamado {
         }
 
         this.status = Status.FECHADO;
-        this.horario_atualizacao = LocalDateTime.now();
+        this.horarioAtualizacao = LocalDateTime.now();
     }
 
     public void alterarStatus(Status novoStatus) {
@@ -151,7 +156,7 @@ public class Chamado {
 
     @PrePersist
     public void prePersist() {
-        this.horario_abertura = LocalDateTime.now();
-        this.horario_atualizacao = LocalDateTime.now();
+        this.horarioAbertura = LocalDateTime.now();
+        this.horarioAtualizacao = LocalDateTime.now();
     }
 }
