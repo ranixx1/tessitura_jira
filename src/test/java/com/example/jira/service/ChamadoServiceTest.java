@@ -1,396 +1,368 @@
 package com.example.jira.service;
 
-import com.example.jira.dto.ChamadoRequestDTO;
-import com.example.jira.dto.ChamadoResponseDTO;
-import com.example.jira.enums.Escopo;
-import com.example.jira.enums.Prioridade;
-import com.example.jira.enums.Status;
-import com.example.jira.model.*;
-import com.example.jira.repository.CategoriaRepository;
-import com.example.jira.repository.ChamadoRepository;
-import com.example.jira.repository.PortalRepository;
-import com.example.jira.repository.SubtopicoRepository;
-import com.example.jira.repository.ChamadoHistoricoRepository;
-import com.example.jira.repository.TimeRepository;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
-import jakarta.persistence.EntityNotFoundException;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
-import java.util.List;
-import java.util.Optional;
+import com.example.jira.dto.ChamadoRequestDTO;
+import com.example.jira.dto.ChamadoResponseDTO;
+import com.example.jira.enums.Escopo;
+import com.example.jira.enums.Status;
+import com.example.jira.model.Categoria;
+import com.example.jira.model.Chamado;
+import com.example.jira.model.Portal;
+import com.example.jira.model.Subtopico;
+import com.example.jira.model.Time;
+import com.example.jira.repository.CategoriaRepository;
+import com.example.jira.repository.ChamadoHistoricoRepository;
+import com.example.jira.repository.ChamadoRepository;
+import com.example.jira.repository.PortalRepository;
+import com.example.jira.repository.SubtopicoRepository;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import jakarta.persistence.EntityNotFoundException;
 
+/**
+ * Testes unitários do fluxo de chamados.
+ *
+ * Execute com: ./mvnw -Dtest=ChamadoServiceTest test
+ *
+ * Estes testes isolam o ChamadoService usando mocks. Eles não substituem
+ * testes de integração com banco, controller, Spring Security ou HTTP.
+ */
 @ExtendWith(MockitoExtension.class)
 class ChamadoServiceTest {
 
-    @Mock
-    private ChamadoRepository chamadoRepository;
-    @Mock
-    private CategoriaRepository categoriaRepository;
-    @Mock
-    private SubtopicoRepository subtopicoRepository;
-    @Mock
-    private PortalRepository portalRepository;
-    @Mock
-    private ChamadoHistoricoRepository chamadoHistoricoRepository;
-    @Mock
-    private TimeRepository timeRepository;
-    @Mock
-    private ChamadoAuthorizationService authorizationService;
-
-    @InjectMocks
-    private ChamadoService chamadoService;
-
-    private static final Long PORTAL_ID = 1L;
-    private static final int CATEGORIA_ID = 1;
-    private static final int SUBTOPICO_ID = 1;
-    private static final int CHAMADO_ID = 1;
-    private static final Long USER_ID = 1L;
-    private static final Long OUTRO_USER_ID = 2L;
-    private static final String PORTAL_CODIGO = "PT";
-    private static final String USERNAME = "testUser";
+    private static final Long USER_ID = 10L;
+    private static final String USERNAME = "usuario.teste";
     private static final String ROLE = "ROLE_USER";
 
-    private Portal portal;
-    private Categoria categoria;
-    private Subtopico subtopico;
-    private Chamado chamado;
-    private ChamadoRequestDTO chamadoRequestDTO;
+    @Mock private ChamadoRepository chamadoRepository;
+    @Mock private CategoriaRepository categoriaRepository;
+    @Mock private SubtopicoRepository subtopicoRepository;
+    @Mock private PortalRepository portalRepository;
+    @Mock private ChamadoHistoricoRepository chamadoHistoricoRepository;
+    @Mock private TimeService timeService;
+    @Mock private ChamadoAuthorizationService authorizationService;
 
-    @org.junit.jupiter.api.BeforeEach
+    private ChamadoService service;
+
+    @BeforeEach
     void setUp() {
-        portal = createPortal();
-        categoria = createCategoria(portal);
-        subtopico = createSubtopico(categoria);
-        chamado = createChamado(CHAMADO_ID, portal, categoria, subtopico, Escopo.TODOS, USER_ID);
-        chamadoRequestDTO = createChamadoRequestDTO();
-    }
-
-    private Portal createPortal() {
-        Portal p = new Portal("Portal Teste", "Descrição Portal");
-        p.setId(PORTAL_ID);
-        p.setCodigo(PORTAL_CODIGO);
-        return p;
-    }
-
-    private Categoria createCategoria(Portal portal) {
-        Categoria c = new Categoria("Categoria Teste", portal);
-        c.setId(CATEGORIA_ID);
-        return c;
-    }
-
-    private Subtopico createSubtopico(Categoria categoria) {
-        Subtopico s = new Subtopico("Subtópico Teste", categoria);
-        s.setId(SUBTOPICO_ID);
-        return s;
-    }
-
-    private Chamado createChamado(
-            int id, Portal portal, Categoria categoria, Subtopico subtopico,
-            Escopo escopo, Long userId) {
-
-        Chamado ch = new Chamado();
-        ch.setId(id);
-        ch.setPortal(portal);
-        ch.setCategoria(categoria);
-        ch.setSubtopico(subtopico);
-        ch.setPrioridade(Prioridade.ALTA);
-        ch.setStatus(Status.ABERTO);
-        ch.setTitulo("Título");
-        ch.setDescricao("Descrição");
-        ch.setEscopo(escopo);
-        ch.setUserId(userId);
-        return ch;
-    }
-
-    private ChamadoRequestDTO createChamadoRequestDTO() {
-        ChamadoRequestDTO dto = new ChamadoRequestDTO();
-        dto.setPortalId(PORTAL_ID);
-        dto.setCategoriaId(CATEGORIA_ID);
-        dto.setSubtopicoId(SUBTOPICO_ID);
-        dto.setPrioridade(Prioridade.ALTA);
-        dto.setTitulo("Título");
-        dto.setDescricao("Descrição");
-        dto.setEscopo(Escopo.TODOS);
-        return dto;
+        service = new ChamadoService(
+                chamadoRepository,
+                categoriaRepository,
+                subtopicoRepository,
+                portalRepository,
+                chamadoHistoricoRepository,
+                timeService,
+                authorizationService
+        );
     }
 
     @Test
-    @DisplayName("Deve criar um chamado com sucesso")
-    void criarChamado_Success() {
-        when(portalRepository.findById(PORTAL_ID)).thenReturn(Optional.of(portal));
-        when(categoriaRepository.findById(CATEGORIA_ID)).thenReturn(Optional.of(categoria));
-        when(subtopicoRepository.findById(SUBTOPICO_ID)).thenReturn(Optional.of(subtopico));
+    void deveCriarChamadoQuandoDadosForemValidos() {
+        Portal portal = portal();
+        Categoria categoria = categoria(portal, 20);
+        ChamadoRequestDTO req = request(1L, 20, null, Escopo.SOMENTE_EU);
 
-        ArgumentCaptor<Chamado> chamadoCaptor = ArgumentCaptor.forClass(Chamado.class);
-        when(chamadoRepository.save(chamadoCaptor.capture())).thenAnswer(invocation -> {
-            Chamado savedChamado = invocation.getArgument(0);
-            if (savedChamado.getId() == null) {
-                savedChamado.setId(CHAMADO_ID);
+        when(portalRepository.findById(1L)).thenReturn(Optional.of(portal));
+        when(categoriaRepository.findById(20)).thenReturn(Optional.of(categoria));
+        when(timeService.obterTimesParaEscopoSomenteEu(USER_ID))
+                .thenReturn(Set.of(mock(Time.class)));
+        when(chamadoRepository.save(any(Chamado.class))).thenAnswer(invocation -> {
+            Chamado chamado = invocation.getArgument(0);
+            if (chamado.getId() == null) {
+                chamado.setId(100);
             }
-            return savedChamado;
+            return chamado;
         });
 
-        ChamadoResponseDTO response = chamadoService.criarChamado(chamadoRequestDTO, USER_ID, USERNAME);
+        ChamadoResponseDTO resposta = service.criarChamado(req, USER_ID, USERNAME);
 
-        verify(portalRepository).findById(PORTAL_ID);
-        verify(categoriaRepository).findById(CATEGORIA_ID);
-        verify(subtopicoRepository).findById(SUBTOPICO_ID);
+        assertNotNull(resposta);
+        assertEquals(100, resposta.id());
+        assertEquals("SUP_0100", resposta.codigo());
+        assertEquals("Portal de Suporte", resposta.portal().nome());
         verify(chamadoRepository, times(2)).save(any(Chamado.class));
-        verify(chamadoHistoricoRepository).save(any(ChamadoHistorico.class));
-
-        assertNotNull(response);
-        assertEquals(PORTAL_CODIGO + "-" + CHAMADO_ID, chamadoCaptor.getValue().getCodigo());
-        assertEquals("Título", response.titulo());
-        assertEquals(Status.ABERTO, response.status());
+        verify(chamadoHistoricoRepository).save(any());
     }
 
     @Test
-    @DisplayName("Deve lançar EntityNotFoundException quando o portal não for encontrado")
-    void criarChamado_PortalNotFound() {
-        when(portalRepository.findById(PORTAL_ID)).thenReturn(Optional.empty());
+    void naoDeveCriarChamadoQuandoPortalNaoExistir() {
+        ChamadoRequestDTO req = request(999L, 20, null, Escopo.SOMENTE_EU);
+        when(portalRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class, () -> {
-            chamadoService.criarChamado(chamadoRequestDTO, USER_ID, USERNAME);
-        });
+        assertThrows(EntityNotFoundException.class,
+                () -> service.criarChamado(req, USER_ID, USERNAME));
 
-        verify(portalRepository).findById(PORTAL_ID);
         verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve lançar IllegalArgumentException quando a categoria não pertence ao portal")
-    void criarChamado_CategoriaDoesNotBelongToPortal() {
-        Portal anotherPortal = new Portal("Outro Portal", "Desc");
-        anotherPortal.setId(2L);
-        categoria.setPortal(anotherPortal);
+    void naoDeveCriarChamadoQuandoCategoriaNaoExistir() {
+        when(portalRepository.findById(1L)).thenReturn(Optional.of(portal()));
+        when(categoriaRepository.findById(999)).thenReturn(Optional.empty());
 
-        when(portalRepository.findById(PORTAL_ID)).thenReturn(Optional.of(portal));
-        when(categoriaRepository.findById(CATEGORIA_ID)).thenReturn(Optional.of(categoria));
+        assertThrows(EntityNotFoundException.class,
+                () -> service.criarChamado(
+                        request(1L, 999, null, Escopo.SOMENTE_EU), USER_ID, USERNAME));
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            chamadoService.criarChamado(chamadoRequestDTO, USER_ID, USERNAME);
-        });
+        verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve criar um chamado com sucesso sem subtopico")
-    void criarChamado_Success_NoSubtopico() {
-        chamadoRequestDTO.setSubtopicoId(null);
+    void naoDeveCriarChamadoQuandoCategoriaNaoPertencerAoPortal() {
+        Portal portalInformado = portal();
+        Portal outroPortal = portal();
+        outroPortal.setId(2L);
 
-        when(portalRepository.findById(PORTAL_ID)).thenReturn(Optional.of(portal));
-        when(categoriaRepository.findById(CATEGORIA_ID)).thenReturn(Optional.of(categoria));
+        when(portalRepository.findById(1L)).thenReturn(Optional.of(portalInformado));
+        when(categoriaRepository.findById(20)).thenReturn(Optional.of(categoria(outroPortal, 20)));
 
-        ArgumentCaptor<Chamado> chamadoCaptor = ArgumentCaptor.forClass(Chamado.class);
-        when(chamadoRepository.save(chamadoCaptor.capture())).thenAnswer(invocation -> {
-            Chamado savedChamado = invocation.getArgument(0);
-            if (savedChamado.getId() == null) {
-                savedChamado.setId(CHAMADO_ID);
-            }
-            return savedChamado;
-        });
+        assertThrows(IllegalArgumentException.class,
+                () -> service.criarChamado(
+                        request(1L, 20, null, Escopo.SOMENTE_EU), USER_ID, USERNAME));
 
-        ChamadoResponseDTO response = chamadoService.criarChamado(chamadoRequestDTO, USER_ID, USERNAME);
-
-        verify(portalRepository).findById(PORTAL_ID);
-        verify(categoriaRepository).findById(CATEGORIA_ID);
-        verify(subtopicoRepository, never()).findById(any());
-        verify(chamadoRepository, times(2)).save(any(Chamado.class));
-
-        assertNotNull(response);
-        assertEquals(PORTAL_CODIGO + "-" + CHAMADO_ID, chamadoCaptor.getValue().getCodigo());
-        assertNull(chamadoCaptor.getValue().getSubtopico());
+        verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve lançar IllegalArgumentException quando o subtópico não pertence à categoria")
-    void criarChamado_SubtopicoDoesNotBelongToCategoria() {
-        Categoria anotherCategoria = new Categoria("Outra Categoria", portal);
-        anotherCategoria.setId(2);
-        subtopico.setCategoria(anotherCategoria);
+    void naoDeveCriarChamadoQuandoSubtopicoNaoPertencerACategoria() {
+        Portal portal = portal();
+        Categoria categoriaInformada = categoria(portal, 20);
+        Categoria outraCategoria = categoria(portal, 30);
+        Subtopico subtopico = new Subtopico("Acesso", outraCategoria);
+        subtopico.setId(40);
 
-        when(portalRepository.findById(PORTAL_ID)).thenReturn(Optional.of(portal));
-        when(categoriaRepository.findById(CATEGORIA_ID)).thenReturn(Optional.of(categoria));
-        when(subtopicoRepository.findById(SUBTOPICO_ID)).thenReturn(Optional.of(subtopico));
+        when(portalRepository.findById(1L)).thenReturn(Optional.of(portal));
+        when(categoriaRepository.findById(20)).thenReturn(Optional.of(categoriaInformada));
+        when(subtopicoRepository.findById(40)).thenReturn(Optional.of(subtopico));
 
-        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
-            chamadoService.criarChamado(chamadoRequestDTO, USER_ID, USERNAME);
-        });
+        assertThrows(IllegalArgumentException.class,
+                () -> service.criarChamado(
+                        request(1L, 20, 40, Escopo.SOMENTE_EU), USER_ID, USERNAME));
 
-        assertEquals("O subtópico não pertence à categoria informada.", exception.getMessage());
+        verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve buscar um chamado por ID com sucesso")
-    void buscarChamadoPorId_Success() {
-        when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
+    void naoDeveCriarChamadoComEscopoSomenteEuSemTimes() {
+        Portal portal = portal();
+        when(portalRepository.findById(1L)).thenReturn(Optional.of(portal));
+        when(categoriaRepository.findById(20))
+                .thenReturn(Optional.of(categoria(portal, 20)));
+        when(timeService.obterTimesParaEscopoSomenteEu(USER_ID)).thenReturn(Set.of());
 
-        Chamado result = chamadoService.buscarChamadoPorId(CHAMADO_ID);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.criarChamado(
+                        request(1L, 20, null, Escopo.SOMENTE_EU), USER_ID, USERNAME));
 
-        assertNotNull(result);
-        assertEquals(chamado.getId(), result.getId());
-        verify(chamadoRepository).findById(CHAMADO_ID);
+        verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve lançar EntityNotFoundException ao buscar chamado com ID inexistente")
-    void buscarChamadoPorId_NotFound() {
-        when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.empty());
+    void naoDeveAlterarStatusSemPermissao() {
+        Chamado chamado = chamado(Status.ABERTO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
+        when(authorizationService.podeAlterarStatus(chamado, ROLE)).thenReturn(false);
 
-        assertThrows(EntityNotFoundException.class, () -> {
-            chamadoService.buscarChamadoPorId(CHAMADO_ID);
-        });
+        assertThrows(AccessDeniedException.class,
+                () -> service.alterarStatus(1, Status.FECHADO, USER_ID, USERNAME, ROLE));
+
+        verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve fechar um chamado com sucesso")
-    void fecharChamado_Success() {
-        when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
+    void naoDeveAlterarStatusDeChamadoFechado() {
+        Chamado chamado = chamado(Status.FECHADO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
+        when(authorizationService.podeAlterarStatus(chamado, ROLE)).thenReturn(true);
+
+        assertThrows(IllegalStateException.class,
+                () -> service.alterarStatus(1, Status.ABERTO, USER_ID, USERNAME, ROLE));
+
+        verify(chamadoRepository, never()).save(any());
+    }
+
+    @Test
+    void deveIgnorarAlteracaoQuandoStatusJaForIgual() {
+        Chamado chamado = chamado(Status.ABERTO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
+        when(authorizationService.podeAlterarStatus(chamado, ROLE)).thenReturn(true);
+
+        Chamado resultado = service.alterarStatus(
+                1, Status.ABERTO, USER_ID, USERNAME, ROLE);
+
+        assertSame(chamado, resultado);
+        verify(chamadoRepository, never()).save(any());
+        verify(chamadoHistoricoRepository, never()).save(any());
+    }
+
+    @Test
+    void deveAlterarStatusERegistrarHistorico() {
+        Chamado chamado = chamado(Status.ABERTO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
+        when(authorizationService.podeAlterarStatus(chamado, ROLE)).thenReturn(true);
+        when(chamadoRepository.save(any(Chamado.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Chamado resultado = service.alterarStatus(
+                1, Status.FECHADO, USER_ID, USERNAME, ROLE);
+
+        assertEquals(Status.FECHADO, resultado.getStatus());
+        assertEquals(USER_ID, resultado.getAtualizadoPorUserId());
+        assertNotNull(resultado.getHorarioAtualizacao());
+        verify(chamadoHistoricoRepository).save(any());
+    }
+
+    @Test
+    void naoDeveFecharChamadoSemPermissao() {
+        Chamado chamado = chamado(Status.ABERTO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
+        when(authorizationService.podeFechar(chamado, ROLE)).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class,
+                () -> service.fecharChamado(1, USER_ID, USERNAME, ROLE));
+
+        verify(chamadoRepository, never()).save(any());
+    }
+
+    @Test
+    void deveRetornarChamadoSemAlterarQuandoJaEstiverFechado() {
+        Chamado chamado = chamado(Status.FECHADO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
         when(authorizationService.podeFechar(chamado, ROLE)).thenReturn(true);
-        when(chamadoRepository.save(any(Chamado.class))).thenReturn(chamado);
 
-        chamadoService.fecharChamado(CHAMADO_ID, USER_ID, USERNAME, ROLE);
+        assertSame(chamado, service.fecharChamado(1, USER_ID, USERNAME, ROLE));
 
-        assertEquals(Status.FECHADO, chamado.getStatus());
-        verify(chamadoRepository).save(chamado);
-        verify(chamadoHistoricoRepository).save(any(ChamadoHistorico.class));
+        verify(chamadoRepository, never()).save(any());
+        verify(chamadoHistoricoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve adicionar um comentário a um chamado com sucesso")
-    void adicionarComentario_Success() {
-        when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
-        when(authorizationService.podeComentar(chamado, ROLE, USER_ID)).thenReturn(true);
-        when(chamadoRepository.save(any(Chamado.class))).thenReturn(chamado);
-
-        chamadoService.adicionarComentario(CHAMADO_ID, "Novo comentário", USER_ID, USERNAME, ROLE);
-
-        assertEquals(1, chamado.getComentarios().size());
-        assertEquals("Novo comentário", chamado.getComentarios().get(0).getMensagem());
-        verify(chamadoRepository).save(chamado);
-        verify(chamadoHistoricoRepository).save(any(ChamadoHistorico.class));
-    }
-
-    @Test
-    @DisplayName("Deve lançar AccessDeniedException ao adicionar comentário sem permissão")
-    void adicionarComentario_SemPermissao() {
-        when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
+    void naoDeveAdicionarComentarioSemPermissao() {
+        Chamado chamado = chamado(Status.ABERTO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
         when(authorizationService.podeComentar(chamado, ROLE, USER_ID)).thenReturn(false);
 
-        assertThrows(AccessDeniedException.class, () -> {
-            chamadoService.adicionarComentario(CHAMADO_ID, "Novo comentário", USER_ID, USERNAME, ROLE);
-        });
+        assertThrows(AccessDeniedException.class,
+                () -> service.adicionarComentario(
+                        1, "Comentário de teste", USER_ID, USERNAME, ROLE));
 
         verify(chamadoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve lançar IllegalStateException ao adicionar comentário em chamado fechado")
-    void adicionarComentario_ChamadoFechado() {
-        chamado.fechar();
-        when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
+    void naoDeveAdicionarComentarioEmChamadoFechado() {
+        Chamado chamado = chamado(Status.FECHADO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
         when(authorizationService.podeComentar(chamado, ROLE, USER_ID)).thenReturn(true);
 
-        assertThrows(IllegalStateException.class, () -> {
-            chamadoService.adicionarComentario(CHAMADO_ID, "Comentário inválido", USER_ID, USERNAME, ROLE);
-        });
+        assertThrows(IllegalStateException.class,
+                () -> service.adicionarComentario(
+                        1, "Comentário de teste", USER_ID, USERNAME, ROLE));
 
         verify(chamadoRepository, never()).save(any());
     }
 
-    @Nested
-    @DisplayName("Visibilidade por Escopo")
-    class VisibilidadePorEscopo {
+    @Test
+    void deveFiltrarChamadosPelaPermissaoDeVisualizacao() {
+        Chamado permitido = chamado(Status.ABERTO);
+        Chamado proibido = chamado(Status.ABERTO);
 
-        @Test
-        @DisplayName("listarChamados esconde chamados de outros usuários caso não haja permissão")
-        void listarChamados_FiltraPorEscopo() {
-            Chamado meu = createChamado(1, portal, categoria, subtopico, Escopo.SOMENTE_EU, USER_ID);
-            Chamado deOutro = createChamado(2, portal, categoria, subtopico, Escopo.SOMENTE_EU, OUTRO_USER_ID);
-            Chamado publico = createChamado(3, portal, categoria, subtopico, Escopo.TODOS, OUTRO_USER_ID);
+        when(chamadoRepository.findAllComDetalhes())
+                .thenReturn(List.of(permitido, proibido));
+        when(authorizationService.podeVisualizar(any(Chamado.class), eq(ROLE), eq(USER_ID)))
+                .thenReturn(true, false);
 
-            when(chamadoRepository.findAllComDetalhes())
-                    .thenReturn(List.of(meu, deOutro, publico));
-            
-            when(authorizationService.podeVisualizar(meu, ROLE, USER_ID)).thenReturn(true);
-            when(authorizationService.podeVisualizar(deOutro, ROLE, USER_ID)).thenReturn(false);
-            when(authorizationService.podeVisualizar(publico, ROLE, USER_ID)).thenReturn(true);
+        List<Chamado> resultado = service.listarChamados(USER_ID, ROLE);
 
-            List<Chamado> resultado = chamadoService.listarChamados(USER_ID, ROLE);
+        assertEquals(1, resultado.size());
+        assertSame(permitido, resultado.get(0));
+    }
 
-            assertEquals(2, resultado.size());
-            assertTrue(resultado.contains(meu));
-            assertTrue(resultado.contains(publico));
-            assertFalse(resultado.contains(deOutro));
-            verify(chamadoRepository).findAllComDetalhes();
-        }
+    @Test
+    void naoDeveExibirHistoricoDeChamadoSemPermissao() {
+        Chamado chamado = chamado(Status.ABERTO);
+        when(chamadoRepository.findById(1)).thenReturn(Optional.of(chamado));
+        when(authorizationService.podeVisualizar(chamado, ROLE, USER_ID)).thenReturn(false);
 
-        @Test
-        @DisplayName("listarChamadoPorStatus usa a query otimizada e respeita o escopo")
-        void listarChamadoPorStatus_FiltraPorEscopoEUsaQueryComDetalhes() {
-            Chamado deOutro = createChamado(2, portal, categoria, subtopico, Escopo.SOMENTE_EU, OUTRO_USER_ID);
+        assertThrows(EntityNotFoundException.class,
+                () -> service.listarHistorico(1, USER_ID, ROLE));
 
-            when(chamadoRepository.findByStatusComDetalhes(Status.ABERTO))
-                    .thenReturn(List.of(deOutro));
-            
-            when(authorizationService.podeVisualizar(deOutro, ROLE, USER_ID)).thenReturn(false);
+        verify(chamadoHistoricoRepository, never())
+                .findByChamadoIdOrderByDataHoraAsc(anyInt());
+    }
 
-            List<Chamado> resultado = chamadoService.listarChamadoPorStatus(Status.ABERTO, USER_ID, ROLE);
+    @Test
+    void deveLancarErroQuandoChamadoNaoExistir() {
+        when(chamadoRepository.findById(404)).thenReturn(Optional.empty());
 
-            assertTrue(resultado.isEmpty());
-            verify(chamadoRepository).findByStatusComDetalhes(Status.ABERTO);
-        }
+        assertThrows(EntityNotFoundException.class,
+                () -> service.buscarChamadoPorId(404));
+    }
 
-        @Test
-        @DisplayName("listarChamadosPorPrioridade respeita o escopo")
-        void listarChamadosPorPrioridade_FiltraPorEscopo() {
-            Chamado meu = createChamado(1, portal, categoria, subtopico, Escopo.SOMENTE_EU, USER_ID);
-            Chamado deOutro = createChamado(2, portal, categoria, subtopico, Escopo.SOMENTE_EU, OUTRO_USER_ID);
+    private ChamadoRequestDTO request(
+            Long portalId,
+            Integer categoriaId,
+            Integer subtopicoId,
+            Escopo escopo) {
 
-            when(chamadoRepository.findByPrioridade(Prioridade.ALTA))
-                    .thenReturn(List.of(meu, deOutro));
-            
-            when(authorizationService.podeVisualizar(meu, ROLE, USER_ID)).thenReturn(true);
-            when(authorizationService.podeVisualizar(deOutro, ROLE, USER_ID)).thenReturn(false);
+        ChamadoRequestDTO req = mock(ChamadoRequestDTO.class);
+        // O mesmo helper é usado por testes que interrompem a execução
+        // em etapas diferentes da validação. Por isso, nem todo getter
+        // será chamado em todos os cenários.
+        lenient().when(req.getPortalId()).thenReturn(portalId);
+        lenient().when(req.getCategoriaId()).thenReturn(categoriaId);
+        lenient().when(req.getSubtopicoId()).thenReturn(subtopicoId);
+        lenient().when(req.getEscopo()).thenReturn(escopo);
+        lenient().when(req.getTitulo()).thenReturn("Título de teste");
+        lenient().when(req.getDescricao()).thenReturn("Descrição de teste");
+        lenient().when(req.getOutroSubtopico()).thenReturn(null);
+        lenient().when(req.getPrioridade()).thenReturn(null);
+        return req;
+    }
 
-            List<Chamado> resultado = chamadoService.listarChamadosPorPrioridade(Prioridade.ALTA, USER_ID, ROLE);
+    private Portal portal() {
+        Portal portal = new Portal("Portal de Suporte", "Portal utilizado nos testes");
+        portal.setId(1L);
+        portal.setCodigo("SUP");
+        return portal;
+    }
 
-            assertEquals(1, resultado.size());
-            assertEquals(meu.getId(), resultado.get(0).getId());
-        }
+    private Categoria categoria(Portal portal, Integer id) {
+        Categoria categoria = new Categoria("Acesso", portal);
+        categoria.setId(id);
+        return categoria;
+    }
 
-        @Test
-        @DisplayName("buscarChamadoVisivel retorna o chamado quando autorizado")
-        void buscarChamadoVisivel_Autorizado_Sucesso() {
-            chamado.setEscopo(Escopo.TODOS);
-            when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
-            when(authorizationService.podeVisualizar(chamado, ROLE, OUTRO_USER_ID)).thenReturn(true);
+    private Chamado chamado(Status status) {
+        Portal portal = portal();
+        Categoria categoria = categoria(portal, 20);
 
-            Chamado resultado = chamadoService.buscarChamadoVisivel(CHAMADO_ID, OUTRO_USER_ID, ROLE);
-
-            assertEquals(chamado.getId(), resultado.getId());
-        }
-
-        @Test
-        @DisplayName("buscarChamadoVisivel lança EntityNotFoundException quando não autorizado")
-        void buscarChamadoVisivel_NaoAutorizado_LancaEntityNotFoundException() {
-            chamado.setEscopo(Escopo.SOMENTE_EU);
-            when(chamadoRepository.findById(CHAMADO_ID)).thenReturn(Optional.of(chamado));
-            when(authorizationService.podeVisualizar(chamado, ROLE, OUTRO_USER_ID)).thenReturn(false);
-
-            assertThrows(EntityNotFoundException.class, () ->
-                    chamadoService.buscarChamadoVisivel(CHAMADO_ID, OUTRO_USER_ID, ROLE));
-        }
+        Chamado chamado = new Chamado(
+                portal,
+                categoria,
+                null,
+                null,
+                status,
+                "Título de teste",
+                "Descrição de teste",
+                Escopo.SOMENTE_EU
+        );
+        chamado.setId(1);
+        chamado.setUserId(USER_ID);
+        return chamado;
     }
 }

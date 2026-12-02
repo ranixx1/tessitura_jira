@@ -1,16 +1,22 @@
 package com.example.jira.controller;
 
-import com.example.jira.model.Categoria;
-import com.example.jira.model.Portal;
-import com.example.jira.model.Subtopico;
-import com.example.jira.service.ChamadoConfigService;
-import lombok.RequiredArgsConstructor;
+import java.util.List;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import com.example.jira.dto.CategoriaRequestDTO;
+import com.example.jira.dto.CategoriaResponseDTO;
+import com.example.jira.dto.PortalRequestDTO;
+import com.example.jira.dto.PortalResponseDTO;
+import com.example.jira.dto.SubtopicoRequestDTO;
+import com.example.jira.dto.SubtopicoResponseDTO;
+import com.example.jira.service.ChamadoConfigService;
+
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/config/chamados")
@@ -18,112 +24,75 @@ import java.util.List;
 public class ConfigChamadoController {
 
     private final ChamadoConfigService configService;
-    
+
+    // PORTAIS
+
     @GetMapping("/portais")
-    public ResponseEntity<List<Portal>> listarPortais() {
-        return ResponseEntity.ok(
-                configService.listarPortaisDisponiveis()
-        );
+    public ResponseEntity<List<PortalResponseDTO>> listarPortais() {
+        return ResponseEntity.ok(configService.listarPortaisDisponiveis());
     }
 
     @PostMapping("/portais")
-    public ResponseEntity<?> criarPortal(
-            @RequestParam String nome,
-            @RequestParam String descricao) {
+    public ResponseEntity<PortalResponseDTO> criarPortal(
+            @Valid @RequestBody PortalRequestDTO request) {
 
-        try {
-            Portal portal = configService.criarPortal(nome, descricao);
+        PortalResponseDTO portal = configService.criarPortal(request);
 
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(portal);
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity
-                    .badRequest()
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(portal);
     }
 
     @DeleteMapping("/portais/{id}")
-    public ResponseEntity<Void> deletarPortal(
-            @PathVariable Long id) {
-
+    public ResponseEntity<Void> deletarPortal(@PathVariable Long id) {
         configService.deletarPortal(id);
 
         return ResponseEntity.noContent().build();
     }
 
+    // CATEGORIAS
+
     @GetMapping("/portais/{portalId}/categorias")
-    public ResponseEntity<List<Categoria>> listarCategoriasPorPortal(
+    public ResponseEntity<List<CategoriaResponseDTO>> listarCategoriasPorPortal(
             @PathVariable Long portalId) {
 
-        return ResponseEntity.ok(
-                configService.listarCategorias(portalId)
-        );
+        return ResponseEntity.ok(configService.listarCategorias(portalId));
     }
 
     @PostMapping("/categorias")
-    public ResponseEntity<?> criarCategoria(
-            @RequestParam String nome,
-            @RequestParam Long portalId) {
+    public ResponseEntity<CategoriaResponseDTO> criarCategoria(
+            @Valid @RequestBody CategoriaRequestDTO request) {
 
-        try {
-            Categoria categoria =
-                    configService.criarCategoria(nome, portalId);
+        CategoriaResponseDTO categoria = configService.criarCategoria(request);
 
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(categoria);
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity
-                    .badRequest()
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoria);
     }
 
     @DeleteMapping("/categorias/{id}")
-    public ResponseEntity<Void> deletarCategoria(
-            @PathVariable Integer id) {
-
+    public ResponseEntity<Void> deletarCategoria(@PathVariable Integer id) {
         configService.deletarCategoria(id);
 
         return ResponseEntity.noContent().build();
     }
+
+    // SUBTÓPICOS
+
     @GetMapping("/categorias/{categoriaId}/subtopicos")
-    public ResponseEntity<List<Subtopico>> listarSubtopicosPorCategoria(
+    public ResponseEntity<List<SubtopicoResponseDTO>> listarSubtopicosPorCategoria(
             @PathVariable Integer categoriaId) {
 
-        return ResponseEntity.ok(
-                configService.listarSubtopicos(categoriaId)
-        );
+        return ResponseEntity.ok(configService.listarSubtopicos(categoriaId));
     }
 
     @PostMapping("/subtopicos")
-    public ResponseEntity<?> criarSubtopico(
-            @RequestParam String nome,
-            @RequestParam Integer categoriaId) {
+    public ResponseEntity<SubtopicoResponseDTO> criarSubtopico(
+            @Valid @RequestBody SubtopicoRequestDTO request) {
 
-        try {
-            Subtopico subtopico =
-                    configService.criarSubtopico(nome, categoriaId);
+        SubtopicoResponseDTO subtopico = configService.criarSubtopico(request);
 
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(subtopico);
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity
-                    .badRequest()
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(subtopico);
     }
 
     @DeleteMapping("/subtopicos/{id}")
-    public ResponseEntity<Void> deletarSubtopico(
-            @PathVariable Integer id) {
-
+    public ResponseEntity<Void> deletarSubtopico(@PathVariable Integer id) {
         configService.deletarSubtopico(id);
 
         return ResponseEntity.noContent().build();

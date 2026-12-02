@@ -79,7 +79,7 @@ public class ChamadoService {
         } else {
             times = new HashSet<>();
         }
-        
+
         validarEscopo(req.getEscopo(), times);
 
         Chamado chamado = new Chamado(
@@ -98,7 +98,7 @@ public class ChamadoService {
 
         chamado = chamadoRepository.save(chamado);
 
-        chamado.setCodigo(portal.getCodigo() + "-" + chamado.getId());
+        chamado.gerarCodigo();
 
         chamado = chamadoRepository.save(chamado);
 
@@ -149,7 +149,7 @@ public class ChamadoService {
 
         chamado.alterarStatus(novoStatus);
         chamado.setAtualizadoPorUserId(userId);
-        chamado.setHorario_atualizacao(LocalDateTime.now());
+        chamado.setHorarioAtualizacao(LocalDateTime.now());
 
         chamado = chamadoRepository.save(chamado);
 
@@ -253,10 +253,15 @@ public class ChamadoService {
         return chamadoRepository.findByUserId(userId);
     }
 
-    public List<ChamadoHistoricoDTO> listarHistorico(Integer chamadoId) {
-        buscarChamadoPorId(chamadoId);
+    public List<ChamadoHistoricoDTO> listarHistorico(
+            Integer chamadoId,
+            Long userId,
+            String role) {
 
-        return chamadoHistoricoRepository.findByChamadoIdOrderByDataHoraAsc(chamadoId)
+        buscarChamadoVisivel(chamadoId, userId, role);
+
+        return chamadoHistoricoRepository
+                .findByChamadoIdOrderByDataHoraAsc(chamadoId)
                 .stream()
                 .map(ChamadoHistoricoDTO::from)
                 .toList();
