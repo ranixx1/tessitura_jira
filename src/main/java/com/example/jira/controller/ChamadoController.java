@@ -3,6 +3,7 @@ package com.example.jira.controller;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -37,7 +38,7 @@ public class ChamadoController {
         @GetMapping("/meus")
         public ResponseEntity<List<ChamadoResponseDTO>> listarMeus(Authentication authentication) {
                 List<ChamadoResponseDTO> dtos = chamadoService
-                                .listarChamadosPorUsuario(extrairUserId(authentication))
+                                .listarChamadosPorCriador(extrairUserId(authentication))
                                 .stream()
                                 .map(ChamadoResponseDTO::from)
                                 .collect(Collectors.toList());
@@ -129,10 +130,31 @@ public class ChamadoController {
                 return ResponseEntity.ok(dtos);
         }
 
+        @GetMapping("/criador/{criadorId}")
+        public ResponseEntity<List<ChamadoResponseDTO>> listarPorCriador(
+                        @PathVariable Long criadorId,
+                        Authentication authentication) {
+
+                String role = extrairRole(authentication);
+
+                if (!"ROLE_ADMIN".equals(role) && !"ROLE_SUPERADMIN".equals(role)) {
+                        throw new AccessDeniedException(
+                                        "Você não possui permissão para consultar chamados de outros usuários.");
+                }
+
+                List<ChamadoResponseDTO> dtos = chamadoService
+                                .listarChamadosPorCriador(criadorId)
+                                .stream()
+                                .map(ChamadoResponseDTO::from)
+                                .toList();
+
+                return ResponseEntity.ok(dtos);
+        }
+
         @GetMapping("/{id}/historico")
         public ResponseEntity<List<ChamadoHistoricoDTO>> listarHistorico(
                         @PathVariable Integer id,
-                        @AuthenticationPrincipal  Jwt jwt) {
+                        @AuthenticationPrincipal Jwt jwt) {
 
                 Long userId = jwt.getClaim("userId");
                 String role = jwt.getClaim("role");
