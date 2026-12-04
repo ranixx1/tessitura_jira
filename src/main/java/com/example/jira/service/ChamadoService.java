@@ -74,6 +74,10 @@ public class ChamadoService {
 
         Set<Time> times;
 
+        if (req.getEscopo() == null) {
+            throw new IllegalArgumentException("O escopo do chamado é obrigatório.");
+        }
+
         if (req.getEscopo() == Escopo.SOMENTE_EU) {
             times = timeService.obterTimesParaEscopoSomenteEu(userId);
         } else {
@@ -249,7 +253,7 @@ public class ChamadoService {
                 .toList();
     }
 
-    public List<Chamado> listarChamadosPorUsuario(Long userId) {
+    public List<Chamado> listarChamadosPorCriador(Long userId) {
         return chamadoRepository.findByUserId(userId);
     }
 

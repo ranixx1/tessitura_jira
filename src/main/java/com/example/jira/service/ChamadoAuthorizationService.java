@@ -9,11 +9,7 @@ import com.example.jira.model.Chamado;
 public class ChamadoAuthorizationService {
 
     public boolean podeVisualizar(Chamado chamado, String role, Long userId) {
-        if (isSuperAdmin(role)) {
-            return true;
-        }
-
-        if (isAdmin(role)) {
+        if (isSuperAdmin(role) || isAdmin(role)) {
             return true;
         }
 
@@ -25,23 +21,35 @@ public class ChamadoAuthorizationService {
             return true;
         }
 
+        if (userId != null && userId.equals(chamado.getUserId())) {
+            return true;
+        }
+
         return chamado.getTimes()
-        .stream()
-        .anyMatch(time -> time.getMembros().contains(userId));
+                .stream()
+                .anyMatch(time -> time.getMembros().contains(userId));
     }
 
     public boolean podeComentar(Chamado chamado, String role, Long userId) {
+        if (chamado.getStatus() == Status.FECHADO) {
+            return false;
+        }
+
         if (isSuperAdmin(role) || isAdmin(role)) {
-            return chamado.getStatus() != Status.FECHADO;
+            return true;
         }
 
         if ("ROLE_VISITOR".equals(role) || "ROLE_KYC_ANALYST".equals(role)) {
             return false;
         }
 
-        return chamado.getStatus() != Status.FECHADO && 
-               chamado.getTimes().stream()
-                      .anyMatch(time -> time.getMembros().contains(userId));
+        if (userId != null && userId.equals(chamado.getUserId())) {
+            return true;
+        }
+
+        return chamado.getTimes()
+                .stream()
+                .anyMatch(time -> time.getMembros().contains(userId));
     }
 
     public boolean podeAlterarStatus(Chamado chamado, String role) {
